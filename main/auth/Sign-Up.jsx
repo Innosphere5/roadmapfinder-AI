@@ -10,9 +10,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../../context/AuthContext';
 
 const COLORS = {
   background: '#F5F7FF',
@@ -54,6 +57,9 @@ export default function SignUp({ navigation }) {
   const [showPass, setShowPass] = useState(false);
   const [emailFocus, setEmailFocus] = useState(false);
   const [passFocus, setPassFocus] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const { signUp, signInWithGoogle } = useAuth();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(32)).current;
@@ -74,6 +80,46 @@ export default function SignUp({ navigation }) {
       }),
     ]).start();
   }, []);
+
+  const handleSignUp = async () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error, data } = await signUp(email, password);
+      if (error) {
+        Alert.alert('Error', error.message);
+      } else {
+        // If email confirmation is disabled in Supabase, user is logged in immediately.
+        // If it's enabled, they won't have a session, but as per user request, 
+        // we are removing the confirmation link logic from the frontend UI flow.
+      }
+    } catch (error) {
+      Alert.alert('Error', 'An unexpected error occurred');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      Alert.alert('Error', 'Could not sign in with Google');
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -162,12 +208,18 @@ export default function SignUp({ navigation }) {
 
             {/* Continue Button */}
             <TouchableOpacity
-              style={styles.continueBtn}
+              style={[styles.continueBtn, loading && { opacity: 0.7 }]}
               activeOpacity={0.88}
-              onPress={() => {}}
+              onPress={() => {handleSignUp()}}
+              disabled={loading}
             >
-              <Text style={styles.continueBtnText}>Continue</Text>
+              {loading ? (
+                <ActivityIndicator color={COLORS.white} />
+              ) : (
+                <Text style={styles.continueBtnText}>Continue</Text>
+              )}
             </TouchableOpacity>
+
 
             {/* Divider */}
             <View style={styles.divider}>
@@ -177,7 +229,12 @@ export default function SignUp({ navigation }) {
             </View>
 
             {/* Google Button */}
-            <TouchableOpacity style={styles.googleBtn} activeOpacity={0.85}>
+            <TouchableOpacity 
+              style={[styles.googleBtn, loading && { opacity: 0.7 }]} 
+              activeOpacity={0.85}
+              onPress={handleGoogleSignIn}
+              disabled={loading}
+            >
               <GoogleIcon />
               <Text style={styles.googleBtnText}>Sign in with Google</Text>
             </TouchableOpacity>

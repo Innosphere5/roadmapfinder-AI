@@ -10,9 +10,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../../context/AuthContext';
 
 const COLORS = {
   background: '#F5F7FF',
@@ -45,6 +48,9 @@ export default function SignIn({ navigation }) {
   const [showPass, setShowPass] = useState(false);
   const [emailFocus, setEmailFocus] = useState(false);
   const [passFocus, setPassFocus] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const { signIn, signInWithGoogle } = useAuth();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(32)).current;
@@ -66,10 +72,39 @@ export default function SignIn({ navigation }) {
     ]).start();
   }, []);
 
- const handleSignIn = () => {
-    
-    navigation.navigate('Topic');
- }
+  const handleSignIn = async () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await signIn(email, password);
+      if (error) {
+        Alert.alert('Error', error.message);
+      } else {
+        // Navigation is handled automatically by AuthContext in App.js
+      }
+    } catch (error) {
+      Alert.alert('Error', 'An unexpected error occurred');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      Alert.alert('Error', 'Could not sign in with Google');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -164,11 +199,16 @@ export default function SignIn({ navigation }) {
 
             {/* Continue Button */}
             <TouchableOpacity
-              style={styles.continueBtn}
+              style={[styles.continueBtn, loading && { opacity: 0.7 }]}
               activeOpacity={0.88}
               onPress={() => {handleSignIn()}}
+              disabled={loading}
             >
-              <Text style={styles.continueBtnText}>Continue</Text>
+              {loading ? (
+                <ActivityIndicator color={COLORS.white} />
+              ) : (
+                <Text style={styles.continueBtnText}>Continue</Text>
+              )}
             </TouchableOpacity>
 
             {/* Divider */}
@@ -179,7 +219,12 @@ export default function SignIn({ navigation }) {
             </View>
 
             {/* Google Button */}
-            <TouchableOpacity style={styles.googleBtn} activeOpacity={0.85}>
+            <TouchableOpacity 
+              style={[styles.googleBtn, loading && { opacity: 0.7 }]} 
+              activeOpacity={0.85}
+              onPress={handleGoogleSignIn}
+              disabled={loading}
+            >
               <GoogleIcon />
               <Text style={styles.googleBtnText}>Sign in with Google</Text>
             </TouchableOpacity>

@@ -11,6 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { useAuth } from '../../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
@@ -84,6 +85,8 @@ const SettingRow = ({ icon, label, onPress }) => (
 
 // ─── Main ProfileScreen ────────────────────────────────────────────────────────
 export default function ProfileScreen({ navigation }) {
+  const { user, signOut } = useAuth();
+  
   const completedPhases = [
     {
       icon: <Ionicons name="git-branch-outline" size={16} color="#2563EB" />,
@@ -125,6 +128,15 @@ export default function ProfileScreen({ navigation }) {
     Alert.alert(label, 'This feature is coming soon.');
   };
 
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      Alert.alert('Error', 'An unexpected error occurred during sign out');
+      console.error(error);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFF" />
@@ -159,7 +171,12 @@ export default function ProfileScreen({ navigation }) {
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.profileName}>Alex Rivera</Text>
+          <Text style={styles.profileName}>
+            {user?.firstName ? `${user.firstName} ${user.lastName || ''}` : user?.primaryEmailAddress?.emailAddress?.split('@')[0] || 'Learner'}
+          </Text>
+          <Text style={[styles.profileBio, { marginBottom: 12, fontWeight: '500', color: '#2563EB' }]}>
+            {user?.primaryEmailAddress?.emailAddress}
+          </Text>
 
           {/* Track Badges */}
           <View style={styles.badgeRow}>
@@ -236,7 +253,7 @@ export default function ProfileScreen({ navigation }) {
           onPress={() =>
             Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign Out', style: 'destructive', onPress: () => navigation?.navigate?.('SignIn') },
+              { text: 'Sign Out', style: 'destructive', onPress: handleSignOut },
             ])
           }
         >
@@ -249,6 +266,7 @@ export default function ProfileScreen({ navigation }) {
     </SafeAreaView>
   );
 }
+
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
