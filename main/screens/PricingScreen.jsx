@@ -5,10 +5,10 @@ import {
     StyleSheet,
     ScrollView,
     TouchableOpacity,
-    SafeAreaView,
     StatusBar,
     Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 // ─── Design Tokens ─────────────────────────────────────────────────────────────
@@ -161,7 +161,7 @@ export default function PricingScreen({ navigation }) {
     ];
 
     return (
-        <SafeAreaView style={styles.safe}>
+        <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
             <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
 
             <ScrollView

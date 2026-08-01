@@ -5,9 +5,9 @@ import {
     StyleSheet,
     ScrollView,
     TouchableOpacity,
-    SafeAreaView,
     StatusBar,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 // ─── Design Tokens ─────────────────────────────────────────────────────────────
@@ -70,9 +70,31 @@ const EmptyState = () => (
 );
 
 // ─── NotificationScreen ────────────────────────────────────────────────────────
+import { useRoadmap } from '../../context/RoadmapContext';
+
 export default function NotificationScreen({ navigation }) {
+    const { notifications, markNotificationsRead } = useRoadmap();
+
+    const getIconDetails = (type) => {
+        if (type === 'MENTOR') {
+            return {
+                bg: COLORS.orangeLight,
+                component: <MaterialCommunityIcons name="trophy-outline" size={18} color={COLORS.orange} />
+            };
+        }
+        return {
+            bg: COLORS.primaryLight,
+            component: <Ionicons name="notifications-outline" size={18} color={COLORS.primary} />
+        };
+    };
+
+    const formatDate = (dateStr) => {
+        const d = new Date(dateStr);
+        return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    };
+
     return (
-        <SafeAreaView style={styles.safe}>
+        <SafeAreaView style={styles.safe} edges={['top']}>
             <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
 
             {/* Header */}
@@ -85,7 +107,7 @@ export default function NotificationScreen({ navigation }) {
                     <Ionicons name="chevron-back" size={22} color={COLORS.text} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Notifications</Text>
-                <TouchableOpacity style={styles.checkAllBtn} activeOpacity={0.7}>
+                <TouchableOpacity style={styles.checkAllBtn} activeOpacity={0.7} onPress={markNotificationsRead}>
                     <Ionicons name="checkmark-done" size={20} color={COLORS.primary} />
                 </TouchableOpacity>
             </View>
@@ -95,44 +117,25 @@ export default function NotificationScreen({ navigation }) {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Recent Section */}
-                <NotificationItem
-                    isFirst
-                    iconBg={COLORS.orangeLight}
-                    iconComponent={
-                        <MaterialCommunityIcons name="trophy-outline" size={18} color={COLORS.orange} />
-                    }
-                    title="Weekly streak milestone"
-                    time="5h ago"
-                    description={`You've completed 7 days in a row! You're in the top 5% of learners this week.`}
-                    isUnread
-                />
-
-                {/* Earlier Section */}
-                <Text style={styles.sectionLabel}>Earlier</Text>
-
-                <NotificationItem
-                    iconBg={COLORS.primaryLight}
-                    iconComponent={
-                        <Ionicons name="map-outline" size={18} color={COLORS.primary} />
-                    }
-                    title="Roadmap Updated"
-                    time="Yesterday"
-                    description={`The 'Intro to UX' path was updated with 3 new resources on Accessibility.`}
-                />
-
-                <NotificationItem
-                    iconBg="#F3F4F6"
-                    iconComponent={
-                        <Ionicons name="people-outline" size={18} color={COLORS.textSub} />
-                    }
-                    title="New Connection"
-                    time="2d ago"
-                    description={`Alex Rivera also joined the 'Fullstack Developer' learning track.`}
-                />
-
-                {/* Empty / Stay tuned card */}
-                <EmptyState />
+                {notifications && notifications.length > 0 ? (
+                    notifications.map((n, idx) => {
+                        const iconData = getIconDetails(n.type);
+                        return (
+                            <NotificationItem
+                                key={n.id || idx}
+                                isFirst={idx === 0}
+                                iconBg={iconData.bg}
+                                iconComponent={iconData.component}
+                                title={n.title}
+                                time={formatDate(n.created_at)}
+                                description={n.message}
+                                isUnread={!n.is_read}
+                            />
+                        );
+                    })
+                ) : (
+                    <EmptyState />
+                )}
             </ScrollView>
         </SafeAreaView>
     );

@@ -4,11 +4,12 @@
     "slug": "roadmapfinder",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo.png",
+    "icon": "./assets/logo_icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "scheme": "roadmapfinder",
+    "newArchEnabled": false,
     "splash": {
-      "image": "./assets/logo.png",
+      "image": "./assets/logo_icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
@@ -17,14 +18,14 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo.png",
+        "foregroundImage": "./assets/logo_icon.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.kevinburger.roadmapfinder"
     },
     "web": {
-      "favicon": "./assets/logo.png"
+      "favicon": "./assets/logo_icon.png"
     },
     "extra": {
       "eas": {
@@ -34,6 +35,12 @@
     "plugins": [
       "expo-secure-store",
       "expo-web-browser"
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6f2179e1-1246-4d9f-b84b-87f9d20fb949"
+    }
   }
 }

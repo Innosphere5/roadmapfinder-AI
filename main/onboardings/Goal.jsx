@@ -4,11 +4,12 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRoadmap } from '../../context/RoadmapContext';
 
 const GOALS = [
   {
@@ -39,10 +40,12 @@ const GOALS = [
 ];
 
 export default function Goal({ navigation }) {
-  const [selected, setSelected] = useState('explore');
+  const { roadmapData, updateRoadmapData } = useRoadmap();
+  const [selected, setSelected] = useState(roadmapData.goal || 'explore');
 
   const handleGenerate = () => {
-    navigation?.navigate('Pricing');
+    updateRoadmapData({ goal: selected });
+    navigation?.navigate('Generate');
   };
 
   const handleBack = () => {
@@ -50,7 +53,7 @@ export default function Goal({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#f5f6fa" />
       <View style={styles.container}>
         {/* Header */}
@@ -62,7 +65,7 @@ export default function Goal({ navigation }) {
           <View style={styles.progressPill}>
             <View style={styles.progressPillFill} />
           </View>
-          <Text style={styles.stepText}>Step 5 of 6</Text>
+          <Text style={styles.stepText}>Step 4 of 4</Text>
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>

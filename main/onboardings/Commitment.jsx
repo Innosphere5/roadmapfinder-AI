@@ -4,11 +4,12 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRoadmap } from '../../context/RoadmapContext';
 
 const COMMITMENTS = [
   {
@@ -77,13 +78,11 @@ const dotStyles = StyleSheet.create({
 });
 
 export default function Commitment({ navigation }) {
-  const [selected, setSelected] = useState('1to2');
+  const { roadmapData, updateRoadmapData } = useRoadmap();
+  const [selected, setSelected] = useState(roadmapData.commitment || '1to2');
 
   const handleContinue = () => {
-    navigation?.navigate('Goal');
-  };
-
-  const handleSkip = () => {
+    updateRoadmapData({ commitment: selected });
     navigation?.navigate('Goal');
   };
 
@@ -92,7 +91,7 @@ export default function Commitment({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <View style={styles.container}>
         {/* Header */}
@@ -161,9 +160,6 @@ export default function Commitment({ navigation }) {
 
         {/* Footer */}
         <View style={styles.footer}>
-          <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} activeOpacity={0.7}>
-            <Text style={styles.skipText}>Skip</Text>
-          </TouchableOpacity>
           <TouchableOpacity style={styles.continueBtn} onPress={handleContinue} activeOpacity={0.88}>
             <Text style={styles.continueBtnText}>Continue</Text>
             <Ionicons name="arrow-forward" size={16} color="#fff" style={{ marginLeft: 4 }} />
@@ -322,22 +318,9 @@ const styles = StyleSheet.create({
     color: '#6b7280',
   },
   footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingVertical: 16,
     paddingBottom: 24,
-    borderTopWidth: 1,
-    borderTopColor: '#f3f4f6',
-  },
-  skipBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-  },
-  skipText: {
-    fontSize: 15,
-    color: '#6b7280',
-    fontWeight: '500',
+    alignItems: 'center',
   },
   continueBtn: {
     flexDirection: 'row',

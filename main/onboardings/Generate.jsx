@@ -3,13 +3,18 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   Animated,
   Easing,
   Dimensions,
+  TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+
+import { useRoadmap } from '../../context/RoadmapContext';
+import { useAuth } from '../../context/AuthContext';
+import { generateRoadmap } from '../../lib/GroqService';
 
 const { width } = Dimensions.get('window');
 
@@ -19,10 +24,18 @@ const STEPS = [
   { id: 'final', label: 'Final Validation', icon: 'shield-checkmark-outline' },
 ];
 
+// Global timeout for the entire generation process
+const GENERATION_TIMEOUT_MS = 60000;
+
 export default function Generate({ navigation }) {
+  const { roadmapData, setGeneratedRoadmap, refreshRoadmap } = useRoadmap();
+  const { user } = useAuth();
+  const userId = user?.id;
+
   const [activeStep, setActiveStep] = useState(0);
   const [progress, setProgress] = useState(0);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState(null);
 
   const progressAnim = useRef(new Animated.Value(0)).current;
   const spinAnim = useRef(new Animated.Value(0)).current;
@@ -34,7 +47,12 @@ export default function Generate({ navigation }) {
   // Step card anims
   const stepAnims = useRef(STEPS.map(() => new Animated.Value(0))).current;
 
+  // We need to keep track of if the component is mounted to prevent state updates after unmount
+  const isMounted = useRef(true);
+
   useEffect(() => {
+    isMounted.current = true;
+    
     // Entrance
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
@@ -69,52 +87,172 @@ export default function Generate({ navigation }) {
       ])
     ).start();
 
-    // Progress simulation
-    let prog = 0;
-    let stepIdx = 0;
-    const tick = setInterval(() => {
-      prog += Math.random() * 3 + 1;
-      if (prog > 100) prog = 100;
+    const controller = new AbortController();
 
-      setProgress(Math.round(prog));
+    const startGeneration = async () => {
+      try {
+        // Step 0: Assessment
+        setActiveStep(0);
+        updateProgress(15, 1000);
+        
+        // Timeout wrapper
+        const timeoutPromise = new Promise((_, reject) => {
+            setTimeout(() => reject(new Error('Generation process timed out (took longer than 60s). Please try again.')), GENERATION_TIMEOUT_MS);
+        });
+
+        const processPromise = async () => {
+          // Pre-flight check: see if a roadmap with exact params already exists
+          try {
+            const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:3000';
+            const checkRes = await fetch(`${backendUrl}/api/roadmap/${userId}`, { signal: controller.signal });
+            if (checkRes.ok) {
+              const existing = await checkRes.json();
+              if (
+                existing && 
+                existing.skill === roadmapData.topic && 
+                existing.level === roadmapData.level && 
+                existing.goal === roadmapData.goal &&
+                existing.language === roadmapData.language
+              ) {
+                console.log("[Generate] Pre-flight check hit: identical roadmap already exists.");
+                if (isMounted.current) {
+                  setGeneratedRoadmap(existing);
+                  updateProgress(100, 500);
+                  setTimeout(() => {
+                    if (isMounted.current) setDone(true);
+                    setTimeout(() => {
+                      if (isMounted.current) navigation.replace("Roadmap");
+                    }, 1000);
+                  }, 500);
+                }
+                return true; // skip AI generation and DB save
+              }
+            }
+          } catch (checkErr) {
+            console.warn("[Generate] Pre-flight check failed, proceeding with generation:", checkErr);
+          }
+
+          if (!isMounted.current) return false;
+
+          // Actually call the API (Gemini/Groq)
+          console.log("[Generate] Calling AI provider...");
+          const roadmap = await generateRoadmap(roadmapData);
+          
+          if (!isMounted.current) return false;
+
+          // Step 1: Prerequisite Mapping (halfway through)
+          setActiveStep(1);
+          updateProgress(65, 1000);
+          
+          // Save to Database
+          try {
+            console.log("[Generate] Saving to backend...");
+            const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:3000';
+            const response = await fetch(`${backendUrl}/api/roadmap`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userId: userId || "clerk_id_placeholder",
+                roadmapData,
+                generatedJson: roadmap
+              }),
+              signal: controller.signal
+            });
+            const saveResult = await response.json();
+            console.log("[Generate] Roadmap saved to DB:", saveResult);
+
+            if (!isMounted.current) return false;
+
+            if (saveResult?.limitReached) {
+              throw new Error("You have already generated a roadmap. Limit is 1 per user.");
+            }
+
+            // Re-fetch from backend so context has real Supabase UUIDs
+            if (saveResult?.roadmapId && userId) {
+              const refetchRes = await fetch(`${backendUrl}/api/roadmap/${userId}`, { signal: controller.signal });
+              if (refetchRes.ok) {
+                const freshData = await refetchRes.json();
+                if (freshData) {
+                  setGeneratedRoadmap(freshData);
+                  console.log("[Generate] Roadmap re-fetched with DB IDs.");
+                }
+              }
+            } else {
+              // Fallback
+              setGeneratedRoadmap(roadmap);
+            }
+          } catch (dbErr) {
+            console.error("[Generate] Failed to save to DB:", dbErr);
+            if (isMounted.current) setGeneratedRoadmap(roadmap); // Proceed with in-memory
+          }
+
+          if (!isMounted.current) return false;
+
+          // Step 2: Final Validation
+          setActiveStep(2);
+          updateProgress(90, 800);
+
+          // Completion
+          updateProgress(100, 500);
+          setTimeout(() => {
+            if (isMounted.current) setDone(true);
+            setTimeout(() => {
+              if (isMounted.current) navigation.replace("Roadmap");
+            }, 1000);
+          }, 500);
+
+          return true;
+        };
+
+        await Promise.race([processPromise(), timeoutPromise]);
+
+      } catch (err) {
+        console.error("[Generate] Generation failed:", err);
+        if (isMounted.current) {
+          let safeMsg = "Failed to generate roadmap. Please try again.";
+          if (err.message && (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('api') || err.message.includes('Failed with'))) {
+            safeMsg = "We're experiencing high traffic. Please try again in a moment.";
+          } else if (err.message) {
+            safeMsg = err.message;
+          }
+          setError(safeMsg);
+        }
+      }
+    };
+
+    const updateProgress = (toValue, duration) => {
+      if (!isMounted.current) return;
+      setProgress(toValue);
       Animated.timing(progressAnim, {
-        toValue: prog / 100,
-        duration: 350,
+        toValue: toValue / 100,
+        duration: duration,
         useNativeDriver: false,
       }).start();
 
-      // Advance steps
-      const newStep = prog > 30 ? (prog > 65 ? 2 : 1) : 0;
-      if (newStep !== stepIdx) {
-        stepIdx = newStep;
-        setActiveStep(newStep);
-        Animated.spring(stepAnims[newStep], {
-          toValue: 1,
-          useNativeDriver: true,
-          damping: 12,
-          stiffness: 100,
-        }).start();
-      }
+      // Show the step card
+      const stepIdx = toValue > 30 ? (toValue > 65 ? 2 : 1) : 0;
+      Animated.spring(stepAnims[stepIdx], {
+        toValue: 1,
+        useNativeDriver: true,
+        damping: 12,
+        stiffness: 100,
+      }).start();
+    };
 
-     if (prog >= 100) {
-  clearInterval(tick);
-  setDone(true);
+    startGeneration();
 
-  setTimeout(() => {
-    navigation.replace("Home"); // or navigation.navigate("Home")
-  }, 1200);
-}
-    }, 180);
-
-    // Start first step card
+    // Show first step card initially
     Animated.timing(stepAnims[0], {
       toValue: 1,
       duration: 400,
-      delay: 400,
+      delay: 200,
       useNativeDriver: true,
     }).start();
 
-    return () => clearInterval(tick);
+    return () => {
+      isMounted.current = false;
+      controller.abort();
+    };
   }, []);
 
   const spin = spinAnim.interpolate({
@@ -133,7 +271,7 @@ export default function Generate({ navigation }) {
   });
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8F9FF" />
 
       <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
@@ -194,11 +332,19 @@ export default function Generate({ navigation }) {
         {/* Title */}
         <Animated.View style={{ transform: [{ translateY: titleSlide }] }}>
           <Text style={styles.title}>
-            Building your{'\n'}personalized roadmap...
+            {error ? 'Oops! Something went wrong' : (done ? 'Roadmap Ready!' : 'Building your\npersonalized roadmap...')}
           </Text>
           <Text style={styles.subtitle}>
-            Curating best resources + structuring your journey
+            {error || 'Curating best resources + structuring your journey'}
           </Text>
+          {error && (
+            <TouchableOpacity 
+              style={styles.retryBtn} 
+              onPress={() => navigation.replace('Generate')}
+            >
+              <Text style={styles.retryText}>Try Again</Text>
+            </TouchableOpacity>
+          )}
         </Animated.View>
 
         {/* Progress Bar */}
@@ -217,7 +363,7 @@ export default function Generate({ navigation }) {
         {/* Step Cards */}
         <View style={styles.stepList}>
           {STEPS.map((step, i) => {
-            const isActive = i === activeStep && !done;
+            const isActive = i === activeStep && !done && !error;
             const isComplete = i < activeStep || done;
 
             return (
@@ -385,6 +531,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 8,
     lineHeight: 20,
+    paddingHorizontal: 20,
   },
   progressSection: {
     width: '100%',
@@ -498,5 +645,23 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
     fontWeight: '500',
     letterSpacing: 0.3,
+  },
+  retryBtn: {
+    marginTop: 20,
+    backgroundColor: '#3B5BDB',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignSelf: 'center',
+    shadowColor: '#3B5BDB',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  retryText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

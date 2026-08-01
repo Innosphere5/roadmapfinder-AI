@@ -82,12 +82,14 @@ export default function SignIn({ navigation }) {
     try {
       const { error } = await signIn(email, password);
       if (error) {
-        Alert.alert('Error', error.message);
+        // Log error for debugging but don't show alert to user
+        console.log('[Sign-In] Authentication error:', error.message);
       } else {
         // Navigation is handled automatically by AuthContext in App.js
       }
     } catch (error) {
-      Alert.alert('Error', 'An unexpected error occurred');
+      // Log error for debugging but don't show alert to user
+      console.error('[Sign-In] Unexpected error:', error);
     } finally {
       setLoading(false);
     }
@@ -98,7 +100,8 @@ export default function SignIn({ navigation }) {
     try {
       await signInWithGoogle();
     } catch (error) {
-      Alert.alert('Error', 'Could not sign in with Google');
+      // Log error for debugging but don't show alert to user
+      console.error('[Sign-In] Google sign-in error:', error);
     } finally {
       setLoading(false);
     }
@@ -211,14 +214,15 @@ export default function SignIn({ navigation }) {
               )}
             </TouchableOpacity>
 
-            {/* Divider */}
+            {/* Divider 
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>OR</Text>
               <View style={styles.dividerLine} />
             </View>
+            */}
 
-            {/* Google Button */}
+            {/* Google Button 
             <TouchableOpacity 
               style={[styles.googleBtn, loading && { opacity: 0.7 }]} 
               activeOpacity={0.85}
@@ -228,6 +232,7 @@ export default function SignIn({ navigation }) {
               <GoogleIcon />
               <Text style={styles.googleBtnText}>Sign in with Google</Text>
             </TouchableOpacity>
+            */}
 
             {/* Sign Up Link */}
             <View style={styles.signupRow}>

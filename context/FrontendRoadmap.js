@@ -1,0 +1,152 @@
+const HINDI_RESOURCES = `
+PHASE 1 (Web Foundations):
+- Introduction to Computer Networking: https://youtu.be/RY32wSQDekE
+- HTML: https://youtu.be/iVCzmDwIQpA
+- CSS: https://youtu.be/ksD9g8cT8lI
+- JavaScript (Part 1): https://youtu.be/sscX432bMZo?si=8xuiS56FKAtfqNMD
+- JavaScript (Part 2): https://youtu.be/_TjtAyMkiTI
+- Git & GitHub: https://youtu.be/Ez8F0nW6S-w
+
+PHASE 2 (DSA):
+- DSA (Part 1): https://youtu.be/XpYC980Ft1U
+- DSA (Part 2): https://youtu.be/hpsdorIGDv4
+
+PHASE 3 (Frontend Mastery):
+- Tailwind CSS: https://youtu.be/_9mTJ84uL1Q
+- React JS (Part 1): https://youtu.be/FxgM9k1rg0Q
+- React JS (Part 2): https://youtu.be/IdlF1zsUN3M
+- Next.js: https://youtu.be/NZU8U_5HOlQ
+- TypeScript: https://youtu.be/kvP6hDXWy88
+
+PHASE 4 (System Design Fundamentals):
+- System Design (Part 1): https://youtu.be/lFeYU31TnQ8
+- System Design (Part 2): https://youtu.be/YuB3OuF3MUE
+
+PHASE 5 (Job Ready Projects):
+- Frontend Project 1: https://youtu.be/2XF-HgauItk?si=TGrzDaN00sa2qe9S
+- Frontend Project 2: https://youtu.be/NQOAQP0mow0?si=doHKGqMC7t6zyGr6
+`;
+
+const ENGLISH_RESOURCES = `
+PHASE 1 (Web Foundations):
+- Computer Foundations: https://youtu.be/y2kg3MOk1sY?si=G6xYHexzkySY2r0q
+- HTML & CSS: https://youtu.be/HGTJBPNC-Gw?si=Po-CSto-b9rbtEal
+- JavaScript: https://youtu.be/lfmg-EJ8gm4?si=dKoJs3-HgrqHPRQu
+- Git & GitHub: https://youtu.be/mAFoROnOfHs?si=30dY06gDl4RbdA6A
+
+PHASE 2 (DSA):
+- DSA (Part 1): https://youtu.be/XpYC980Ft1U
+- DSA (Part 2): https://youtu.be/hpsdorIGDv4
+
+PHASE 3 (Frontend Mastery):
+- Tailwind CSS: https://youtu.be/ft30zcMlFao?si=ibwPwuE94HQf023R
+- React JS: https://youtu.be/CgkZ7MvWUAA?si=vHOLxymEd0V72bod
+- Next.js: https://youtu.be/MZbwu3-uz3Y?si=98_hNNvK-tPGKdDh
+- TypeScript: https://youtu.be/ZchBYjHFCC4?si=Ujdp5u6M3yggoLb4
+
+PHASE 4 (System Design Fundamentals):
+- System Design: https://youtu.be/8telu1SoCKM?si=lGSg_JK9SqYAwTRH
+
+PHASE 5 (Job Ready Projects):
+- Frontend Project 1: https://youtu.be/2XF-HgauItk?si=TGrzDaN00sa2qe9S
+- Frontend Project 2: https://youtu.be/NQOAQP0mow0?si=doHKGqMC7t6zyGr6
+`;
+
+export const getFrontendRoadmapPrompt = (level, commitment, goal, language = 'English') => {
+  const isHindiOrHinglish = language.toLowerCase() === 'hindi' || language.toLowerCase() === 'hinglish';
+  const selectedResources = isHindiOrHinglish ? HINDI_RESOURCES.trim() : ENGLISH_RESOURCES.trim();
+
+  // Parse and filter the resources into a JSON skeleton
+  const allLines = selectedResources.split('\n').map(l => l.trim()).filter(l => l);
+  const modules = [];
+  let currentModule = null;
+
+  allLines.forEach(line => {
+    if (line.startsWith('PHASE')) {
+      currentModule = {
+        title: line.replace(':', ''),
+        description: "[Fill]",
+        duration: "[Fill]",
+        topics: [],
+        assignments: [
+          {
+            id: 1,
+            title: `[Fill: Comprehensive Phase Assignment]`,
+            level: "[Fill]",
+            problem: "[Fill]",
+            requirements: ["[Fill]"],
+            expected_output: "[Fill]",
+            validation_rules: ["[Fill]"],
+            submission_type: "code+output"
+          }
+        ]
+      };
+      modules.push(currentModule);
+    } else if (line.startsWith('-') && currentModule) {
+      // e.g. "- HTML: https://youtu.be/iVCzmDwIQpA"
+      const parts = line.substring(1).split(': http');
+      if (parts.length >= 2) {
+        const topicTitle = parts[0].trim();
+        const url = 'http' + parts[1].trim();
+        currentModule.topics.push({
+          title: topicTitle,
+          description: "[Fill]",
+          difficulty: "[Fill]",
+          estimated_time: "[Fill]",
+          outcome: "[Fill]",
+          resources: [
+            { name: topicTitle, url: url, type: "video" }
+          ]
+        });
+      }
+    }
+  });
+
+  const skeleton = {
+    skill: `Frontend Web Development`,
+    level: level,
+    goal: goal,
+    modules: modules.map(m => ({
+      title: m.title,
+      topics: m.topics.map(t => ({
+        title: t.title,
+        resources: t.resources // Include the actual resource object with URL
+      })),
+      assignments: [
+        {
+          id: 1,
+          title: '[Fill: Comprehensive Phase Assignment Title]',
+          problem: '[Fill: Detailed problem statement]',
+          requirements: ['[Fill: Requirement 1]', '[Fill: Requirement 2]'],
+          expected_output: '[Fill: Expected output description]',
+          level: '[Fill: beginner | intermediate | advanced]'
+        }
+      ]
+    }))
+  };
+
+  return `
+You are a senior curriculum architect. Your task is to expand this COMPACT SKELETON into a COMPLETE learning roadmap.
+
+CRITICAL LANGUAGE INSTRUCTION:
+- ALL content (descriptions, assignments, requirements, expected_output, titles, and explanations) MUST be in English ONLY.
+- The resource URLs are provided in ${language} (if available), but all descriptive text must remain in English.
+- Mentor answers and feedback will always be in English.
+- The language selection ONLY affects the RESOURCE URLS provided, NOT the educational content.
+
+CORE REQUIREMENTS:
+1. For EVERY topic, you MUST provide (in ENGLISH):
+   - "description": A detailed explanation of what will be learned.
+   - "difficulty": (beginner, intermediate, or advanced).
+   - "estimated_time": e.g., "2 hours".
+   - "outcome": The specific skill the student will gain.
+   - "resources": KEEP the provided URL and name in this array.
+2. For EVERY module/phase, you MUST add EXACTLY ONE comprehensive practical assignment in the module's "assignments" array that tests the entire phase's content.
+3. Each assignment MUST include: "id", "title" (in English), "problem" (detailed description in English), "requirements" (list in English), "level", and "expected_output" (in English).
+4. Respond ONLY with valid JSON.
+5. NEVER translate educational content to ${language} - only resources may be in ${language}.
+
+COMPACT SKELETON:
+${JSON.stringify(skeleton)}
+`;
+};

@@ -4,57 +4,63 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRoadmap } from '../../context/RoadmapContext';
 
 const TOPICS = [
   {
-    id: 'webdev',
-    label: 'Web Development',
-    sublabel: 'HTML, CSS, JS & Frameworks',
-    icon: 'code-slash-outline',
+    id: 'fullstack',
+    label: 'Full Stack',
+    sublabel: 'End-to-End Web Development',
+    icon: 'layers-outline',
   },
   {
-    id: 'aiml',
-    label: 'AI/ML',
-    sublabel: 'Neural Networks & Data Science',
-    icon: 'hardware-chip-outline',
+    id: 'frontend',
+    label: 'Frontend',
+    sublabel: 'UI & Client-Side Logic',
+    icon: 'color-wand-outline',
   },
   {
-    id: 'uiux',
-    label: 'UI/UX Design',
-    sublabel: 'Visual Design & Prototyping',
-    icon: 'color-palette-outline',
+    id: 'backend',
+    label: 'Backend',
+    sublabel: 'Servers, DBs & APIs',
+    icon: 'server-outline',
   },
   {
-    id: 'programming',
-    label: 'Programming',
-    sublabel: 'Python, Java, C++ & Logic',
-    icon: 'terminal-outline',
+    id: 'ux-design',
+    label: 'UX Design',
+    sublabel: 'User Experience & Interface Design',
+    icon: 'brush-outline',
   },
+
 ];
 
 export default function Topic({ navigation }) {
-  const [selected, setSelected] = useState('aiml');
+  const { roadmapData, updateRoadmapData } = useRoadmap();
+  const [selected, setSelected] = useState(roadmapData.topic || 'fullstack');
 
   const handleContinue = () => {
-    navigation?.navigate('Level');
-  };
-
-  const handleSkip = () => {
-    navigation?.navigate('Level');
+    updateRoadmapData({ topic: selected, subTopic: '' }); // reset subTopic
+    navigation?.navigate('Language');
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <View style={styles.container}>
+        {/* Progress Bar */}
+        <View style={styles.progressBarTrack}>
+          <View style={[styles.progressBarFill, { width: '16.6%' }]} />
+        </View>
+
         {/* Header */}
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Learning Path</Text>
+          <Text style={styles.stepLabel}>Step 1 of 6</Text>
           <TouchableOpacity style={styles.avatarBtn} activeOpacity={0.8}>
             <View style={styles.avatar}>
               <Ionicons name="person" size={18} color="#fff" />
@@ -113,9 +119,6 @@ export default function Topic({ navigation }) {
 
         {/* Footer */}
         <View style={styles.footer}>
-          <TouchableOpacity onPress={handleSkip} activeOpacity={0.7}>
-            <Text style={styles.skipText}>Skip</Text>
-          </TouchableOpacity>
           <TouchableOpacity style={styles.continueBtn} onPress={handleContinue} activeOpacity={0.88}>
             <Text style={styles.continueBtnText}>Continue</Text>
           </TouchableOpacity>
@@ -141,6 +144,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 14,
     marginBottom: 6,
+  },
+  progressBarTrack: {
+    height: 4,
+    backgroundColor: '#e0e4ef',
+    borderRadius: 2,
+    marginTop: 8,
+    marginBottom: 2,
+    marginHorizontal: -20,
+  },
+  progressBarFill: {
+    height: 4,
+    backgroundColor: '#2563EB',
+    borderRadius: 2,
+  },
+  stepLabel: {
+    fontSize: 13,
+    color: '#888',
+    fontWeight: '500',
   },
   headerTitle: {
     fontSize: 18,
@@ -260,18 +281,9 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingVertical: 16,
     paddingBottom: 24,
-    borderTopWidth: 1,
-    borderTopColor: '#f3f4f6',
-  },
-  skipText: {
-    fontSize: 15,
-    color: '#6b7280',
-    fontWeight: '500',
+    alignItems: 'center',
   },
   continueBtn: {
     backgroundColor: '#2563EB',

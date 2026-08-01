@@ -5,52 +5,26 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   Modal,
   Animated,
   Pressable,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 
 // ─── Bottom Tab Bar ────────────────────────────────────────────────────────────
-const BottomTabBar = ({ activeTab = 'Tasks', navigation }) => {
-  const tabs = [
-    { name: 'Home', icon: 'home-outline', iconActive: 'home', route: 'Home' },
-    { name: 'Roadmap', icon: 'map-outline', iconActive: 'map', route: 'Roadmap' },
-    { name: 'Mentor', icon: 'school-outline', iconActive: 'school', route: 'Mentor' },
-    { name: 'Tasks', icon: 'checkbox-outline', iconActive: 'checkbox', route: 'Tasks' },
-    { name: 'Profile', icon: 'person-circle-outline', iconActive: 'person-circle', route: 'Profile' },
-  ];
-  return (
-    <View style={styles.tabBar}>
-      {tabs.map((tab) => {
-        const isActive = tab.name === activeTab;
-        return (
-          <TouchableOpacity
-            key={tab.name}
-            style={styles.tabItem}
-            onPress={() => navigation?.navigate?.(tab.route)}
-            activeOpacity={0.7}
-          >
-            <Ionicons name={isActive ? tab.iconActive : tab.icon} size={22} color={isActive ? '#2563EB' : '#9CA3AF'} />
-            <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>{tab.name}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-};
+import BottomTabBar from '../components/BottomTabBar';
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 const StatusBadge = ({ status }) => {
-  const isSubmitted = status === 'SUBMITTED';
+  const isApproved = status === 'APPROVED' || status === 'SUBMITTED';
   return (
-    <View style={[styles.statusBadge, isSubmitted ? styles.statusSubmitted : styles.statusPending]}>
-      <Text style={[styles.statusText, isSubmitted ? styles.statusTextSubmitted : styles.statusTextPending]}>
+    <View style={[styles.statusBadge, isApproved ? styles.statusSubmitted : styles.statusPending]}>
+      <Text style={[styles.statusText, isApproved ? styles.statusTextSubmitted : styles.statusTextPending]}>
         {status}
       </Text>
     </View>
@@ -84,7 +58,7 @@ const UploadZone = ({ type, file, onPress }) => {
           {isFilled
             ? file.name
             : isCode
-              ? '.py  .js  .ts  .cpp  — tap to upload'
+              ? '.py  .js  .html  .css — tap to upload'
               : '.png  .jpg  — terminal or notebook'}
         </Text>
       </View>
@@ -113,7 +87,7 @@ const UploadZone = ({ type, file, onPress }) => {
 };
 
 // ─── Submit Modal ──────────────────────────────────────────────────────────────
-const SubmitModal = ({ visible, task, onClose, onConfirm }) => {
+const SubmitModal = ({ visible, task, onClose, onConfirm, isSubmitting }) => {
   const [codeFile, setCodeFile] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const slideAnim = useRef(new Animated.Value(500)).current;
@@ -139,7 +113,11 @@ const SubmitModal = ({ visible, task, onClose, onConfirm }) => {
     const result = await DocumentPicker.getDocumentAsync({
       type: [
         'text/plain',
+        'text/html',
+        'text/css',
         'application/javascript',
+        'text/javascript',
+        'application/json',
         'application/x-python-code',
         'text/x-python',
         'text/x-c',
@@ -196,7 +174,7 @@ const SubmitModal = ({ visible, task, onClose, onConfirm }) => {
           <View style={styles.noteBanner}>
             <Ionicons name="information-circle-outline" size={15} color="#F59E0B" style={{ marginTop: 1 }} />
             <Text style={styles.noteText}>
-              At least one file is required. Your mentor will review both your code and output.
+              At least one file (Code or Output) is required to complete this assignment.
             </Text>
           </View>
 
@@ -207,12 +185,12 @@ const SubmitModal = ({ visible, task, onClose, onConfirm }) => {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.btnConfirm, !canSubmit && styles.btnConfirmDisabled]}
-              onPress={() => canSubmit && onConfirm({ codeFile, imageFile })}
+              style={[styles.btnConfirm, (!canSubmit || isSubmitting) && styles.btnConfirmDisabled]}
+              onPress={() => canSubmit && !isSubmitting && onConfirm({ codeFile, imageFile })}
               activeOpacity={canSubmit ? 0.88 : 1}
             >
-              <Text style={styles.btnConfirmText}>Submit task</Text>
-              <Ionicons name="arrow-forward" size={16} color="#fff" />
+              <Text style={styles.btnConfirmText}>{isSubmitting ? 'Submitting...' : 'Submit task'}</Text>
+              {!isSubmitting && <Ionicons name="arrow-forward" size={16} color="#fff" />}
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -224,19 +202,27 @@ const SubmitModal = ({ visible, task, onClose, onConfirm }) => {
 // ─── Task Card ────────────────────────────────────────────────────────────────
 const TaskCard = ({ task, onSubmit }) => {
   const isPending = task.status === 'PENDING';
-  const isSubmitted = task.status === 'SUBMITTED';
+  const isApproved = task.status === 'APPROVED' || task.status === 'SUBMITTED';
+  const isLocked = task.isLocked;
 
   return (
-    <View style={[styles.taskCard, isSubmitted && styles.taskCardSubmitted]}>
+    <View style={[styles.taskCard, isApproved && styles.taskCardSubmitted, isLocked && { opacity: 0.7 }]}>
       <View style={styles.taskCardTop}>
-        <StatusBadge status={task.status} />
+        <StatusBadge status={isLocked ? 'LOCKED' : task.status} />
         <Text style={styles.taskDue}>
-          {isPending ? `Due in ${task.due}` : `Submitted ${task.submittedAgo}`}
+          {isLocked ? 'Awaiting Phase Completion' : isPending ? `Due in ${task.due}` : `Completed`}
         </Text>
       </View>
 
       <Text style={styles.taskTitle}>{task.title}</Text>
       <Text style={styles.taskDesc}>{task.description}</Text>
+
+      {task.raw?.expected_output && (
+        <View style={{ marginBottom: 12, backgroundColor: '#F3F4F6', padding: 8, borderRadius: 8 }}>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#4B5563', marginBottom: 4 }}>Expected Output:</Text>
+          <Text style={{ fontSize: 12, color: '#6B7280' }}>{task.raw.expected_output}</Text>
+        </View>
+      )}
 
       <View style={styles.tagsRow}>
         {task.tags.map((tag, idx) => (
@@ -246,16 +232,21 @@ const TaskCard = ({ task, onSubmit }) => {
         ))}
       </View>
 
-      {isPending && (
+      {isLocked ? (
+        <View style={[styles.submitBtn, { backgroundColor: '#E2E8F0', flexDirection: 'row', gap: 6, justifyContent: 'center' }]}>
+          <Ionicons name="lock-closed" size={16} color="#64748B" />
+          <Text style={[styles.submitBtnText, { color: '#64748B' }]}>Complete phase to unlock</Text>
+        </View>
+      ) : isPending ? (
         <TouchableOpacity style={styles.submitBtn} activeOpacity={0.85} onPress={() => onSubmit(task)}>
           <Text style={styles.submitBtnText}>Submit Task</Text>
         </TouchableOpacity>
-      )}
+      ) : null}
 
-      {isSubmitted && (
+      {isApproved && (
         <View style={styles.submittedRow}>
           <Ionicons name="checkmark-circle" size={16} color="#22C55E" />
-          <Text style={styles.submittedLabel}> Submitted for review</Text>
+          <Text style={styles.submittedLabel}> Assignment Approved</Text>
         </View>
       )}
     </View>
@@ -263,72 +254,106 @@ const TaskCard = ({ task, onSubmit }) => {
 };
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
-export default function AssignmentScreen({ navigation }) {
-  const [tasks, setTasks] = useState([
-    {
-      id: '1',
-      status: 'PENDING',
-      due: '2 days',
-      title: 'Foundations of Neural Networks',
-      description:
-        'Implement a basic backpropagation algorithm using pure Python without external libraries like NumPy. Include documentation for weight initialization strategies.',
-      tags: ['AI', 'Python', '45 mins'],
-    },
-    {
-      id: '2',
-      status: 'SUBMITTED',
-      submittedAgo: '3h ago',
-      title: 'Responsive Design Systems',
-      description:
-        "Refactor the navigation shell to handle fluid transitions between mobile and desktop viewport widths using Tailwind's container queries.",
-      tags: ['CSS', 'Tailwind', '30 mins'],
-    },
-    {
-      id: '3',
-      status: 'SUBMITTED',
-      submittedAgo: '2 days ago',
-      title: 'REST API Design Principles',
-      description:
-        'Design a RESTful API schema for a learning management system with proper HTTP methods, status codes, and authentication.',
-      tags: ['API', 'Backend', '60 mins'],
-    },
-  ]);
+import { useRoadmap } from '../../context/RoadmapContext';
 
+export default function AssignmentScreen({ navigation }) {
+  const { generatedRoadmap, markAssignmentCompleted } = useRoadmap();
+  const [tasks, setTasks] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  React.useEffect(() => {
+    if (generatedRoadmap) {
+      console.log("AssignmentScreen received roadmap:", JSON.stringify(generatedRoadmap, null, 2));
+      let allAssignments = [];
+      const sections = generatedRoadmap.phases || generatedRoadmap.modules || [];
+      
+      console.log(`[AssignmentScreen] Found ${sections.length} phases/modules - expecting ${sections.length} assignments (1 per phase)`);
+      
+      sections.forEach((section, sIdx) => {
+        // 1. Skip "Job Ready Projects" phase as requested
+        const title = (section.phase || section.title || '').toLowerCase();
+        if (title.includes('job ready')) {
+          console.log(`[AssignmentScreen] Skipping phase: ${title}`);
+          return;
+        }
+
+        // CRITICAL: Only use phase-level assignments (exactly 1 per phase by design)
+        const phaseAssignments = section.assignments || [];
+        
+        // Log phase assignment info
+        console.log(`[AssignmentScreen] Phase ${sIdx} (${section.title}): Found ${phaseAssignments.length} assignment(s)`);
+        
+        // If no assignment at phase level, that's a problem - log it
+        if (phaseAssignments.length === 0) {
+          console.warn(`[AssignmentScreen] ⚠️ Phase ${sIdx} (${section.title}) has NO assignments! This should not happen.`);
+          return; // Skip this phase since it has no assignment
+        }
+
+        // Take ONLY the first assignment per phase (should be exactly 1 by backend design)
+        if (phaseAssignments.length > 0) {
+          const assign = phaseAssignments[0];
+          const isCompleted = assign.user_assignments && assign.user_assignments.length > 0;
+          
+          allAssignments.push({
+            id: assign.id || `phase-${sIdx}`,
+            originalId: assign.id,
+            status: isCompleted ? 'APPROVED' : 'PENDING',
+            due: 'Ongoing',
+            title: assign.title || `${section.title} - Assignment`,
+            description: assign.problem || assign.description || 'Complete the assignment requirements.',
+            tags: [assign.level || 'beginner', section.phase || section.title || 'Phase'].filter(Boolean),
+            raw: assign,
+            isLocked: !section.is_completed,
+            phaseIndex: sIdx,
+            phaseName: section.title || `Phase ${sIdx + 1}`
+          });
+          
+          console.log(`[AssignmentScreen] ✅ Phase ${sIdx}: Added assignment "${assign.title}"`);
+        }
+      });
+      
+      console.log(`[AssignmentScreen] Total assignments collected: ${allAssignments.length} (expected: ${sections.filter(s => !s.title.toLowerCase().includes('job ready')).length})`);
+      
+      if (allAssignments.length === 0) {
+        console.warn('[AssignmentScreen] ⚠️ No assignments found! Roadmap may not have been generated properly.');
+      }
+      
+      setTasks(allAssignments);
+    }
+  }, [generatedRoadmap]);
 
   const handleSubmit = (task) => {
     setSelectedTask(task);
     setModalVisible(true);
   };
 
-  const handleConfirm = ({ codeFile, imageFile }) => {
-    setModalVisible(false);
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === selectedTask.id
-          ? { ...t, status: 'SUBMITTED', submittedAgo: 'just now' }
-          : t
-      )
-    );
+  const handleConfirm = async ({ codeFile, imageFile }) => {
+    if (!selectedTask?.originalId) {
+      setModalVisible(false);
+      return;
+    }
+    
+    setIsSubmitting(true);
+    const result = await markAssignmentCompleted(selectedTask.originalId);
+    setIsSubmitting(false);
+    
+    if (result.success) {
+      setModalVisible(false);
+      // Wait for re-fetch from context to update the UI
+    } else {
+      console.error('Failed to submit assignment:', result.error);
+      alert('Failed to submit assignment. Please try again.');
+      setModalVisible(false);
+    }
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFF" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.avatar}>
-            <Ionicons name="person" size={16} color="#fff" />
-          </View>
-          <Text style={styles.appTitle}>Learning Path</Text>
-        </View>
-        <TouchableOpacity style={styles.bellBtn} activeOpacity={0.7}>
-          <Ionicons name="notifications-outline" size={22} color="#374151" />
-        </TouchableOpacity>
-      </View>
+
 
       <ScrollView
         style={styles.scroll}
@@ -338,9 +363,19 @@ export default function AssignmentScreen({ navigation }) {
         <Text style={styles.screenTitle}>Active Tasks</Text>
         <Text style={styles.screenSub}>Stay on track with your curriculum and projects.</Text>
 
-        {tasks.map((task) => (
-          <TaskCard key={task.id} task={task} onSubmit={handleSubmit} />
-        ))}
+        {tasks.length > 0 ? (
+          tasks.map((task) => (
+            <TaskCard key={task.id} task={task} onSubmit={handleSubmit} />
+          ))
+        ) : (
+          <View style={{ padding: 20, alignItems: 'center', marginTop: 40 }}>
+            <Ionicons name="document-text-outline" size={48} color="#CBD5E1" />
+            <Text style={{ marginTop: 16, fontSize: 16, fontWeight: '600', color: '#64748B' }}>No Assignments Found</Text>
+            <Text style={{ marginTop: 8, fontSize: 13, color: '#94A3B8', textAlign: 'center' }}>
+              Your generated roadmap doesn't have any specific assignments attached yet.
+            </Text>
+          </View>
+        )}
       </ScrollView>
 
       <BottomTabBar activeTab="Tasks" navigation={navigation} />
@@ -350,6 +385,7 @@ export default function AssignmentScreen({ navigation }) {
         task={selectedTask}
         onClose={() => setModalVisible(false)}
         onConfirm={handleConfirm}
+        isSubmitting={isSubmitting}
       />
     </SafeAreaView>
   );
@@ -505,13 +541,5 @@ const styles = StyleSheet.create({
   btnConfirmDisabled: { backgroundColor: '#93C5FD' },
   btnConfirmText: { fontSize: 14, fontWeight: '600', color: '#fff' },
 
-  // Tab Bar
-  tabBar: {
-    flexDirection: 'row', backgroundColor: '#fff',
-    borderTopWidth: 1, borderTopColor: '#F3F4F6',
-    paddingBottom: 8, paddingTop: 8,
-  },
-  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { fontSize: 10, color: '#9CA3AF', marginTop: 3, fontWeight: '500' },
-  tabLabelActive: { color: '#2563EB', fontWeight: '600' },
+  // Tab Bar styles moved to shared component
 });

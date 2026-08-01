@@ -4,41 +4,51 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRoadmap } from '../../context/RoadmapContext';
 
 const LEVELS = [
   {
-    id: 'beginner',
-    label: 'Beginner',
-    description: 'Just starting out. Focus on foundational concepts and basic syntax.',
-    icon: 'happy-outline',
+    id: 'student',
+    label: 'Student',
+    description: 'Currently studying and building foundational knowledge.',
+    icon: 'school-outline',
     recommended: false,
   },
   {
-    id: 'intermediate',
-    label: 'Intermediate',
-    description: 'Have some basics. Ready to build functional apps and explore deeper logic.',
-    icon: 'rocket-outline',
+    id: 'freelancer',
+    label: 'Freelancer',
+    description: 'Working independently and looking to expand skillsets.',
+    icon: 'laptop-outline',
     recommended: true,
   },
   {
-    id: 'advanced',
-    label: 'Advanced',
-    description: 'Comfortable with core concepts. Ready for complex challenges and architectures.',
-    icon: 'flash-outline',
+    id: 'experienced',
+    label: 'Experienced',
+    description: 'Professional looking to master advanced concepts.',
+    icon: 'briefcase-outline',
+    recommended: false,
+  },
+  {
+    id: 'other',
+    label: 'Other',
+    description: 'Learning for fun or exploring new opportunities.',
+    icon: 'compass-outline',
     recommended: false,
   },
 ];
 
 export default function Level({ navigation }) {
-  const [selected, setSelected] = useState('intermediate');
+  const { roadmapData, updateRoadmapData } = useRoadmap();
+  const [selected, setSelected] = useState(roadmapData.level || 'student');
 
   const handleContinue = () => {
-    navigation?.navigate('Language');
+    updateRoadmapData({ level: selected });
+    navigation?.navigate('Goal');
   };
 
   const handleBack = () => {
@@ -46,18 +56,21 @@ export default function Level({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <View style={styles.container}>
+        {/* Progress Bar */}
+        <View style={styles.progressBarTrack}>
+          <View style={[styles.progressBarFill, { width: '50%' }]} />
+        </View>
+
         {/* Header */}
         <View style={styles.headerRow}>
           <TouchableOpacity onPress={handleBack} style={styles.backBtn} activeOpacity={0.7}>
             <Ionicons name="chevron-back" size={22} color="#222" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Learning Path</Text>
-          <TouchableOpacity style={styles.helpBtn} activeOpacity={0.7}>
-            <Ionicons name="help-circle-outline" size={22} color="#6b7280" />
-          </TouchableOpacity>
+          <Text style={styles.stepLabel}>Step 3 of 4</Text>
           <View style={styles.avatar}>
             <Ionicons name="person" size={16} color="#fff" />
           </View>
@@ -156,6 +169,25 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     marginBottom: 4,
     gap: 6,
+  },
+  progressBarTrack: {
+    height: 4,
+    backgroundColor: '#e0e4ef',
+    borderRadius: 2,
+    marginTop: 8,
+    marginBottom: 2,
+    marginHorizontal: -20,
+  },
+  progressBarFill: {
+    height: 4,
+    backgroundColor: '#2563EB',
+    borderRadius: 2,
+  },
+  stepLabel: {
+    fontSize: 13,
+    color: '#888',
+    fontWeight: '500',
+    marginRight: 8,
   },
   backBtn: {
     width: 34,

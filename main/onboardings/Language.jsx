@@ -4,11 +4,12 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
+import { useRoadmap } from '../../context/RoadmapContext';
 
 const LANGUAGES = [
   {
@@ -29,16 +30,18 @@ const LANGUAGES = [
     id: 'hinglish',
     label: 'Hinglish',
     sublabel: 'Mix of Hindi and English',
-    icon: 'monitor-outline',
+    icon: 'chatbubbles-outline',
     iconLib: 'Ionicons',
   },
 ];
 
 export default function Language({ navigation }) {
-  const [selected, setSelected] = useState('english');
+  const { roadmapData, updateRoadmapData } = useRoadmap();
+  const [selected, setSelected] = useState(roadmapData.language || 'english');
 
   const handleNext = () => {
-    navigation?.navigate('Commitment');
+    updateRoadmapData({ language: selected });
+    navigation?.navigate('Level');
   };
 
   const handleBack = () => {
@@ -46,12 +49,12 @@ export default function Language({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#f5f6fa" />
       <View style={styles.container}>
         {/* Progress Bar */}
         <View style={styles.progressBarTrack}>
-          <View style={[styles.progressBarFill, { width: '40%' }]} />
+          <View style={[styles.progressBarFill, { width: '33%' }]} />
         </View>
 
         {/* Header Row */}
@@ -59,7 +62,7 @@ export default function Language({ navigation }) {
           <TouchableOpacity onPress={handleBack} style={styles.backBtn} activeOpacity={0.7}>
             <Ionicons name="chevron-back" size={22} color="#222" />
           </TouchableOpacity>
-          <Text style={styles.stepLabel}>Step 2 of 5</Text>
+          <Text style={styles.stepLabel}>Step 2 of 6</Text>
         </View>
 
         <ScrollView
