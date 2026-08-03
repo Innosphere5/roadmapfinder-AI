@@ -50,6 +50,8 @@ export default function SignIn({ navigation }) {
   const [passFocus, setPassFocus] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [googleLoading, setGoogleLoading] = useState(false);
+
   const { signIn, signInWithGoogle } = useAuth();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -82,32 +84,31 @@ export default function SignIn({ navigation }) {
     try {
       const { error } = await signIn(email, password);
       if (error) {
-        // Log error for debugging but don't show alert to user
         console.log('[Sign-In] Authentication error:', error.message);
-      } else {
-        // Navigation is handled automatically by AuthContext in App.js
+        Alert.alert('Sign In Failed', error.message);
       }
     } catch (error) {
-      // Log error for debugging but don't show alert to user
       console.error('[Sign-In] Unexpected error:', error);
+      Alert.alert('Error', 'An unexpected error occurred.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
-    setLoading(true);
+    setGoogleLoading(true);
     try {
-      await signInWithGoogle();
+      const res = await signInWithGoogle();
+      if (res?.cancelled) {
+        console.log('[Sign-In] User cancelled Google OAuth session.');
+      }
     } catch (error) {
-      // Log error for debugging but don't show alert to user
       console.error('[Sign-In] Google sign-in error:', error);
+      Alert.alert('Sign In Failed', error.message || 'Could not sign in with Google. Please try again.');
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
-
-
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -202,10 +203,10 @@ export default function SignIn({ navigation }) {
 
             {/* Continue Button */}
             <TouchableOpacity
-              style={[styles.continueBtn, loading && { opacity: 0.7 }]}
+              style={[styles.continueBtn, (loading || googleLoading) && { opacity: 0.7 }]}
               activeOpacity={0.88}
               onPress={() => {handleSignIn()}}
-              disabled={loading}
+              disabled={loading || googleLoading}
             >
               {loading ? (
                 <ActivityIndicator color={COLORS.white} />
@@ -214,25 +215,29 @@ export default function SignIn({ navigation }) {
               )}
             </TouchableOpacity>
 
-            {/* Divider 
+            {/* Divider */}
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>OR</Text>
               <View style={styles.dividerLine} />
             </View>
-            */}
 
-            {/* Google Button 
+            {/* Google Button */}
             <TouchableOpacity 
-              style={[styles.googleBtn, loading && { opacity: 0.7 }]} 
+              style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]} 
               activeOpacity={0.85}
               onPress={handleGoogleSignIn}
-              disabled={loading}
+              disabled={loading || googleLoading}
             >
-              <GoogleIcon />
-              <Text style={styles.googleBtnText}>Sign in with Google</Text>
+              {googleLoading ? (
+                <ActivityIndicator color={COLORS.primary} />
+              ) : (
+                <>
+                  <GoogleIcon />
+                  <Text style={styles.googleBtnText}>Sign in with Google</Text>
+                </>
+              )}
             </TouchableOpacity>
-            */}
 
             {/* Sign Up Link */}
             <View style={styles.signupRow}>

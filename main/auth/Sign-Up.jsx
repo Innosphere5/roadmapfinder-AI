@@ -57,8 +57,7 @@ export default function SignUp({ navigation }) {
   const [showPass, setShowPass] = useState(false);
   const [emailFocus, setEmailFocus] = useState(false);
   const [passFocus, setPassFocus] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const { signUp, signInWithGoogle } = useAuth();
 
@@ -100,7 +99,6 @@ export default function SignUp({ navigation }) {
       const { error, data } = await signUp(email, password);
       
       if (error) {
-        // CRITICAL: Handle user already exists with Alert box
         if (error.code === 'user_already_exists') {
           setLoading(false);
           Alert.alert(
@@ -109,9 +107,7 @@ export default function SignUp({ navigation }) {
             [
               {
                 text: 'Cancel',
-                onPress: () => {
-                  // Keep user on sign-up screen
-                },
+                onPress: () => {},
                 style: 'cancel'
               },
               {
@@ -126,22 +122,19 @@ export default function SignUp({ navigation }) {
           return;
         }
         
-        // Handle Clerk's pwned-password error with a helpful inline message
         if (error.code === 'form_password_pwned' || (error.message && error.message.toLowerCase().includes('breach'))) {
           setPasswordError(
             `This password was found in a data breach. Please choose a unique password you haven't used elsewhere.`
           );
         } else {
-          // Log error for debugging but don't show alert to user for other errors
           console.log('[Sign-Up] Sign up error:', error.message);
+          Alert.alert('Sign Up Failed', error.message);
         }
         setLoading(false);
         return;
       }
 
-      // CRITICAL: Check if email verification is required
       if (data?.user && !data?.session) {
-        // Email verification is required
         console.log('[Sign-Up] Email verification required');
         Alert.alert(
           'Verify Your Email',
@@ -150,7 +143,6 @@ export default function SignUp({ navigation }) {
             {
               text: 'OK',
               onPress: () => {
-                // Don't navigate yet - wait for user to verify email
                 setEmail('');
                 setPassword('');
               },
@@ -158,30 +150,30 @@ export default function SignUp({ navigation }) {
           ]
         );
       } else if (data?.session?.user?.id) {
-        // User is immediately signed in (email confirmation disabled)
         console.log('[Sign-Up] New user created and signed in:', data.session.user.id);
-        // Navigation will be handled automatically by App.js when user state changes
       }
     } catch (err) {
-      // Log error for debugging but don't show alert to user
       console.error('[Sign-Up] Unexpected error:', err);
+      Alert.alert('Error', 'An unexpected error occurred.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
-    setLoading(true);
+    setGoogleLoading(true);
     try {
-      await signInWithGoogle();
+      const res = await signInWithGoogle();
+      if (res?.cancelled) {
+        console.log('[Sign-Up] User cancelled Google OAuth session.');
+      }
     } catch (error) {
-      // Log error for debugging but don't show alert to user
       console.error('[Sign-Up] Google sign-in error:', error);
+      Alert.alert('Sign In Failed', error.message || 'Could not sign in with Google. Please try again.');
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
-
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -279,10 +271,10 @@ export default function SignUp({ navigation }) {
 
             {/* Continue Button */}
             <TouchableOpacity
-              style={[styles.continueBtn, loading && { opacity: 0.7 }]}
+              style={[styles.continueBtn, (loading || googleLoading) && { opacity: 0.7 }]}
               activeOpacity={0.88}
               onPress={() => {handleSignUp()}}
-              disabled={loading}
+              disabled={loading || googleLoading}
             >
               {loading ? (
                 <ActivityIndicator color={COLORS.white} />
@@ -291,26 +283,29 @@ export default function SignUp({ navigation }) {
               )}
             </TouchableOpacity>
 
-
-            {/* Divider 
+            {/* Divider */}
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>OR</Text>
               <View style={styles.dividerLine} />
             </View>
-            */}
 
-            {/* Google Button 
+            {/* Google Button */}
             <TouchableOpacity 
-              style={[styles.googleBtn, loading && { opacity: 0.7 }]} 
+              style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]} 
               activeOpacity={0.85}
               onPress={handleGoogleSignIn}
-              disabled={loading}
+              disabled={loading || googleLoading}
             >
-              <GoogleIcon />
-              <Text style={styles.googleBtnText}>Sign in with Google</Text>
+              {googleLoading ? (
+                <ActivityIndicator color={COLORS.primary} />
+              ) : (
+                <>
+                  <GoogleIcon />
+                  <Text style={styles.googleBtnText}>Sign in with Google</Text>
+                </>
+              )}
             </TouchableOpacity>
-            */}
 
             {/* Sign In Link */}
             <View style={styles.signinRow}>

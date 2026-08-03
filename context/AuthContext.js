@@ -4,9 +4,64 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
+import { makeRedirectUri } from 'expo-auth-session';
 import { supabase } from '../lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
+
+// Helper to extract authorization code or session tokens from OAuth redirect URL
+const createSessionFromUrl = async (url) => {
+  if (!url) return null;
+
+  try {
+    const parsed = Linking.parse(url);
+    const { queryParams } = parsed;
+
+    // 1. Handle PKCE authorization code exchange
+    if (queryParams?.code) {
+      console.log('[AuthContext] Exchanging PKCE authorization code for session...');
+      const { data, error } = await supabase.auth.exchangeCodeForSession(queryParams.code);
+      if (error) {
+        console.error('[AuthContext] Error exchanging code for session:', error.message);
+        throw error;
+      }
+      return data.session;
+    }
+
+    // 2. Handle Implicit grant (#access_token=... & refresh_token=...)
+    if (url.includes('#') || queryParams?.access_token) {
+      const urlWithQuery = url.replace('#', '?');
+      const { queryParams: hashParams } = Linking.parse(urlWithQuery);
+
+      if (hashParams?.access_token && hashParams?.refresh_token) {
+        console.log('[AuthContext] Setting session from access/refresh tokens...');
+        const { data, error } = await supabase.auth.setSession({
+          access_token: hashParams.access_token,
+          refresh_token: hashParams.refresh_token,
+        });
+        if (error) {
+          console.error('[AuthContext] Error setting session from tokens:', error.message);
+          throw error;
+        }
+        return data.session;
+      }
+    }
+
+    // 3. Fallback to getSessionFromUrl if available
+    if (typeof supabase.auth.getSessionFromUrl === 'function') {
+      const urlWithQuery = url.includes('#') ? url.replace('#', '?') : url;
+      const { data, error } = await supabase.auth.getSessionFromUrl({ url: urlWithQuery });
+      if (!error && data?.session) {
+        return data.session;
+      }
+    }
+  } catch (err) {
+    console.error('[AuthContext] createSessionFromUrl exception:', err);
+    throw err;
+  }
+
+  return null;
+};
 
 // AppState listener to handle automatic token refresh
 AppState.addEventListener('change', (state) => {
@@ -76,8 +131,33 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
     });
 
+    // Deep link listener for OAuth callbacks (handles app cold-starts or external redirects)
+    const handleDeepLink = async (event) => {
+      if (event?.url) {
+        try {
+          console.log('[AuthContext] Received deep link event URL:', event.url);
+          await createSessionFromUrl(event.url);
+        } catch (err) {
+          console.error('[AuthContext] Error handling deep link event:', err);
+        }
+      }
+    };
+
+    const linkSubscription = Linking.addEventListener('url', handleDeepLink);
+
+    // Process initial URL if app was opened via deep link
+    Linking.getInitialURL().then((initialUrl) => {
+      if (initialUrl) {
+        console.log('[AuthContext] App launched with initial URL:', initialUrl);
+        createSessionFromUrl(initialUrl).catch((err) => {
+          console.error('[AuthContext] Error handling initial URL:', err);
+        });
+      }
+    });
+
     return () => {
       subscription.unsubscribe();
+      linkSubscription.remove();
     };
   }, []);
 
@@ -249,39 +329,45 @@ export const AuthProvider = ({ children }) => {
 
   const signInWithGoogle = useCallback(async () => {
     try {
-      // Create a deep link using our scheme
-      const redirectUrl = Linking.createURL('/dashboard', { scheme: 'roadmapfinder' });
-      
+      // Generate standard redirect URI for Expo Go / EAS APK / AAB
+      const redirectUrl = makeRedirectUri({
+        scheme: 'roadmapfinder',
+        path: 'auth/callback',
+      });
+      console.log('[AuthContext] Initiating Google OAuth with redirectUrl:', redirectUrl);
+
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: redirectUrl,
+          skipBrowserRedirect: true,
         },
       });
 
       if (error) {
+        console.error('[AuthContext] Supabase signInWithOAuth error:', error.message);
         throw error;
       }
-      
+
       if (data?.url) {
+        console.log('[AuthContext] Opening WebBrowser with OAuth URL:', data.url);
         const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
-        
+
         if (result.type === 'success' && result.url) {
-          const params = Linking.parse(result.url);
-          // Supabase handles the session via deep link URL tokens automatically or we need to extract them
-          // Usually auto-handled if deep links are configured right, but to be safe:
-          if (params.queryParams?.access_token || params.fragment) {
-            // Fragment usually holds access_token for Implicit grant
-            const urlWithSession = result.url.replace('#', '?');
-            const { error: sessionError } = await supabase.auth.getSessionFromUrl({ url: urlWithSession });
-            if (sessionError) {
-              throw sessionError;
-            }
+          console.log('[AuthContext] WebBrowser returned success URL:', result.url);
+          const session = await createSessionFromUrl(result.url);
+          if (session) {
+            console.log('[AuthContext] Google sign-in session established successfully.');
+            return { success: true, session };
           }
+        } else if (result.type === 'cancel' || result.type === 'dismiss') {
+          console.log('[AuthContext] User cancelled Google Sign-In.');
+          return { cancelled: true };
         }
       }
+      return { success: true };
     } catch (err) {
-      console.error('OAuth error', err);
+      console.error('[AuthContext] Google sign-in exception:', err);
       throw err;
     }
   }, []);
